@@ -48,6 +48,10 @@ needs).
 
 ## 2. Let your user open the panel (udev)
 
+Shortcut: `wigix install` does this section, the starter config and section 4 (the service, start at boot) in one go.
+It asks for root once for the udev rule (pkexec on a desktop, sudo in a terminal); `--no-udev` skips that,
+`--headless` writes the plugdev variant for a Pi, `--no-boot` starts at login only. The manual steps follow.
+
 Without a rule, only root can open the device. The Arch package installs this for you. Otherwise:
 
 ```sh

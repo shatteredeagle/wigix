@@ -52,11 +52,13 @@ See every widget in the [gallery](docs/gallery.md).
 
 ```sh
 pipx install git+https://github.com/shatteredeagle/wigix   # Arch package, source and Docker: see docs/install.md
-wigix init --udev     # prints the udev rule and commands so your user can open the panel
-wigix init            # starter config in ~/.config/wigix/dashboard.yaml
+wigix install         # udev rule (asks for root once), starter config, systemd service, start at boot
 wigix doctor          # checks everything and tells you how to fix problems
-wigix autostart enable --boot                 # start at boot/login (daemon + tray); then `wigix url` prints the editor link
+wigix url             # prints the web editor link
 ```
+
+`wigix install` is the whole setup in one step and is safe to re-run. The pieces are also available separately
+(`wigix init --udev`, `wigix init`, `wigix autostart enable --boot`).
 
 No panel at hand? `wigix preview -c dashboard.yaml -o preview.png` renders page 1 to a PNG. Full walkthrough, systemd
 autostart and Docker: [docs/install.md](docs/install.md). No Python? Use the single-file [AppImage](docs/appimage.md). Something wrong? [docs/troubleshooting.md](docs/troubleshooting.md).

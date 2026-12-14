@@ -67,6 +67,14 @@ def main():
     tg = au.add_mutually_exclusive_group()
     tg.add_argument("--tray", dest="tray", action="store_true", default=None, help="also start the tray icon")
     tg.add_argument("--no-tray", dest="tray", action="store_false", help="do not set up the tray icon")
+    ins = sub.add_parser("install", help="one command: udev rule (asks for root), starter config, systemd service, start at boot")
+    ins.add_argument("-c", "--config", default=str(DEFAULT_CONFIG))
+    ins.add_argument("--no-udev", action="store_true", help="do not install the udev rule (already done, or no root here)")
+    ins.add_argument("--headless", action="store_true", help="udev rule for the plugdev group (a Pi over SSH, no desktop seat)")
+    ins.add_argument("--no-boot", action="store_true", help="start at login only, not at boot")
+    itg = ins.add_mutually_exclusive_group()
+    itg.add_argument("--tray", dest="tray", action="store_true", default=None, help="also start the tray icon")
+    itg.add_argument("--no-tray", dest="tray", action="store_false", help="do not set up the tray icon")
     ur = sub.add_parser("url", help="print the web editor's access link (contains a secret token)")
     ur.add_argument("-c", "--config", default=str(DEFAULT_CONFIG))
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -79,6 +87,9 @@ def main():
     if a.cmd == "init":
         from .init import run as init
         sys.exit(init(a.out, a.force, a.udev, a.systemd, a.enable, a.tray, a.headless))
+    if a.cmd == "install":
+        from .install import run as install
+        sys.exit(install(a.config, not a.no_udev, a.headless, not a.no_boot, a.tray))
     if a.cmd == "tray":
         from .tray import main as tray
         sys.exit(tray(a.config, a.quiet))
