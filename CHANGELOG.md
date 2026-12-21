@@ -2,12 +2,15 @@
 
 All notable changes to wigix. Versions follow [semantic versioning](https://semver.org/).
 
-## 0.2.7 (2026-12-14)
+## 0.2.7 (2026-12-21)
 
 - **`wigix install`**: one command from a fresh install to a running service. It installs the udev rule (the only step
   that needs root, through a graphical pkexec prompt or sudo; skipped when already current), writes the starter config
   if none exists, installs and starts the systemd user unit and turns on start-at-boot. Re-runnable; never overwrites
   your config. Works from the AppImage, pipx, a wheel or a checkout. `--no-udev`, `--headless`, `--no-boot`, `--tray`.
+- **Camera and video streams recover from stalls**: ffmpeg can hang forever on a dead RTSP/HTTP connection without
+  exiting, which froze camera tiles until the dashboard was restarted. A stream that sends no frame for 20 seconds is
+  now killed and reconnected.
 
 ## 0.2.6 (2026-11-20)
 
