@@ -40,6 +40,7 @@ URL_SCHEMES = ("http", "https", "rtsp", "rtmp", "rtp", "udp", "tcp")
 BAD_SOURCE = ("ffmpeg missing", "file not found", "source not allowed")
 _SCHEME = re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*):")
 IDLE_SECONDS = 5.0           # kill ffmpeg when nobody has drawn the widget for this long
+STALL_SECONDS = 20.0         # streams: restart ffmpeg when it is alive but has sent no frame for this long
 _LIVE: "weakref.WeakSet[FfmpegStream]" = weakref.WeakSet()
 
 
@@ -76,13 +77,13 @@ class FfmpegStream:
     """
 
     def __init__(self, source: str, fit: str = "cover", fps: float = 12, loop: bool = True,
-                 idle: float = IDLE_SECONDS, bg=(28, 32, 40)):
+                 idle: float = IDLE_SECONDS, bg=(28, 32, 40), stall: float = STALL_SECONDS):
         self.source = os.path.expanduser(str(source))
         kind = classify_source(self.source)
         self.kind, self.target = kind or (None, "")             # target: the URL, or the absolute path of a file
         self.fit = fit if fit in FITS else "cover"
         self.fps = max(1.0, min(float(fps), MAX_FPS))
-        self.loop, self.idle, self.bg = loop, idle, bg
+        self.loop, self.idle, self.bg, self.stall = loop, idle, bg, stall
         self.is_net = self.kind == "net"
         self.size = (0, 0)
         self.proc: subprocess.Popen | None = None       # the live ffmpeg child, if any (tests check it is reaped)
@@ -197,9 +198,16 @@ class FfmpegStream:
             reader = threading.Thread(target=self._read, args=(proc, size, got), daemon=True, name="ffmpeg-reader")
             reader.start()
             idle = False
+            started = time.monotonic()
             while proc.poll() is None and not quit_.is_set() and not self._resized:
-                if time.monotonic() - self._last_touch > self.idle:
+                now = time.monotonic()
+                if now - self._last_touch > self.idle:
                     idle = True                                 # the page is hidden: stop burning CPU
+                    break
+                if self.is_net and self._stalled(started, now):
+                    # ffmpeg can wait forever on a dead RTSP/HTTP connection (network drop, server restart)
+                    # without exiting: kill it and reconnect like after a crash
+                    log.info("video stream %s sent no frame for %.0fs: reconnecting", self.target, self.stall)
                     break
                 quit_.wait(0.25)
             if proc.poll() is None:
@@ -217,6 +225,12 @@ class FfmpegStream:
             self._reconnecting = True
             backoff = 1.0 if got else min(backoff * 2, 30.0)
             quit_.wait(backoff)
+
+    def _stalled(self, started: float, now: float) -> bool:
+        """True when this ffmpeg run has gone ``stall`` seconds without a new frame (counting from its start)."""
+        data = self._data
+        last = max(started, data[2]) if data else started
+        return now - last > self.stall
 
     def _read(self, proc, size, got: list) -> None:
         n = size[0] * size[1] * 3

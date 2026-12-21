@@ -309,6 +309,23 @@ def test_video_stream_reconnects_after_failure(monkeypatch, tmp_path):
     assert s.proc.poll() is not None
 
 
+def test_stalled_stream_is_killed_and_restarted(monkeypatch, tmp_path):
+    # an ffmpeg that stays alive but never writes a frame: the hang seen when an RTSP server goes away
+    fake = tmp_path / "ffmpeg"
+    fake.write_text("#!/bin/sh\nexec sleep 60\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    s = FfmpegStream("rtsp://cam.lan/stream", fps=5, stall=0.6, idle=30)
+    s.touch((64, 48))
+    assert wait(lambda: s.proc is not None)
+    first = s.proc
+    assert wait(lambda: first.poll() is not None, 5)            # stalled: killed by the watchdog
+    assert wait(lambda: s.status == "reconnecting…")
+    assert wait(lambda: s.proc is not first, 10)                # and started again
+    s.stop()
+    assert s.proc.poll() is not None
+
+
 @needs_ffmpeg
 def test_camera_stream_source_draws_frames(clip):
     # a local file stands in for an RTSP source: same ffmpeg path, no network
